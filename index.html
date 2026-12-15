@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>安平古堡：失落的地下遺跡</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23161b24' stroke='%23e5b85c' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%23ffd984'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 過場黑幕與出海結尾字幕 -->
+    <div id="cutscene-overlay" class="hidden">
+      <div id="cutscene-fade"></div>
+      <div id="cutscene-caption" class="hidden">新的航海旅程，即將開始……</div>
+    </div>
+
+    <!-- 遊戲中 HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top-left">
+        <div class="hud-panel">
+          <div class="hud-label">目前區域：<span id="hud-area">地下入口與石階</span></div>
+          <div class="hud-quest-title">目前任務</div>
+          <div id="hud-quest" class="hud-quest-text">探索地下入口並按 E 閱讀入口石碑</div>
+          <div class="hud-progress-row">
+            <span>線索收集進度</span>
+            <span id="hud-progress" class="hud-badge">0/3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="hud-timer" id="hud-timer">00:00</div>
+        <button id="btn-backpack" class="hud-btn" type="button">🎒 背包 (B)</button>
+        <button id="btn-pause" class="hud-btn" type="button">⏸ 暫停 (ESC)</button>
+      </div>
+
+      <div id="hud-feedback" class="hud-feedback hidden"></div>
+
+      <div id="interact-prompt" class="interact-prompt hidden">
+        <span class="key-cap">E</span>
+        <span id="interact-text">互動</span>
+      </div>
+    </div>
+
+    <!-- 開始畫面 -->
+    <div id="start-screen" class="overlay-screen">
+      <div class="screen-card start-card">
+        <div class="tag-pill">17 世紀熱蘭遮城虛構地下冒險</div>
+        <h1>安平古堡：失落的地下遺跡</h1>
+        <p class="story-intro">
+          身為現代考古探險者的你，在安平古堡（熱蘭遮城）附近發現了一座被遺忘的地下石磚遺跡。
+          據傳遺跡深處封存著荷蘭東印度公司（VOC）時期的古老航海寶箱與失落航海圖。
+          深入石室、尋回線索並解開中央四枚石盤的秘密吧！
+        </p>
+        <p class="fiction-note">
+          ※ 本遊戲中之地下墓室、秘密機關、寶箱與失落航海圖皆為遊戲虛構設計，非真實考古發現。
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item"><span class="key-cap">W A S D</span><span>移動角色</span></div>
+          <div class="control-item"><span class="key-cap">Shift</span><span>跑步加速</span></div>
+          <div class="control-item"><span class="key-cap">Space</span><span>跳躍</span></div>
+          <div class="control-item"><span class="key-cap">滑鼠左/右鍵拖曳</span><span>旋轉視角</span></div>
+          <div class="control-item"><span class="key-cap">E</span><span>互動 / 拾取 / 轉動石盤</span></div>
+          <div class="control-item"><span class="key-cap">B / ESC</span><span>開啟背包 / 暫停</span></div>
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button">進入地下遺跡</button>
+      </div>
+    </div>
+
+    <!-- 暫停畫面 -->
+    <div id="pause-screen" class="overlay-screen hidden">
+      <div class="screen-card menu-card">
+        <h2>遊戲已暫停</h2>
+        <div id="pause-controls" class="controls-panel hidden">
+          <h3>操作說明</h3>
+          <ul>
+            <li><strong>W / A / S / D</strong>：依攝影機方向前後左右移動</li>
+            <li><strong>Shift</strong>：按住跑步</li>
+            <li><strong>Space</strong>：跳躍</li>
+            <li><strong>滑鼠左鍵或右鍵拖曳</strong>：旋轉第三人稱攝影機（滾輪可微調距離）</li>
+            <li><strong>E</strong>：閱讀石碑與油畫、收集線索、旋轉石盤、開啟寶箱</li>
+            <li><strong>B</strong>：開啟／關閉探險背包</li>
+            <li><strong>ESC</strong>：暫停／繼續遊戲</li>
+          </ul>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-resume" class="primary-btn" type="button">繼續遊戲</button>
+          <button id="btn-toggle-help" class="secondary-btn" type="button">操作說明</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">重新開始</button>
+          <button id="btn-main-menu" class="danger-btn" type="button">返回主畫面</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 背包介面 -->
+    <div id="backpack-modal" class="overlay-screen hidden">
+      <div class="screen-card modal-card backpack-card">
+        <div class="modal-header">
+          <div>
+            <h2>探險背包與線索筆記</h2>
+            <p class="modal-subtitle">線索收集進度：<span id="bp-progress">0/3</span></p>
+          </div>
+          <button id="btn-close-backpack" class="close-btn" type="button">✕</button>
+        </div>
+
+        <div class="backpack-body">
+          <div class="backpack-list">
+            <h3>關鍵收藏道具（計入 0/3）</h3>
+            <div id="bp-items" class="bp-grid"></div>
+
+            <h3 class="bp-section-title">遺跡現場銘文與壁畫（不計入進度）</h3>
+            <div id="bp-notes" class="bp-grid"></div>
+          </div>
+
+          <div id="bp-detail" class="bp-detail">
+            <div class="bp-detail-placeholder">點擊左側已獲得的道具或線索，即可查看詳細故事與內容。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 故事 / 線索檢視視窗 -->
+    <div id="clue-modal" class="overlay-screen hidden">
+      <div class="screen-card modal-card clue-card">
+        <div class="modal-header">
+          <div>
+            <span id="clue-badge" class="tag-pill">線索紀錄</span>
+            <h2 id="clue-title">標題</h2>
+          </div>
+          <button id="btn-close-clue" class="close-btn" type="button">✕</button>
+        </div>
+        <div id="clue-visual" class="clue-visual hidden"></div>
+        <p id="clue-story" class="clue-story"></p>
+        <blockquote id="clue-quote" class="clue-quote"></blockquote>
+        <div class="modal-footer">
+          <button id="btn-confirm-clue" class="primary-btn" type="button">收起（E / ESC）</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通關畫面 -->
+    <div id="victory-screen" class="overlay-screen hidden">
+      <div class="screen-card victory-card">
+        <div class="victory-badge">🏆 熱蘭遮秘寶探險家徽章</div>
+        <h2>恭喜你！成功找回失落的航海圖！</h2>
+        <p class="victory-subtitle">這段被遺忘的歷史，終於再次重見天日。</p>
+
+        <div class="victory-stats">
+          <div class="stat-box">
+            <span class="stat-label">通關時間</span>
+            <span id="victory-time" class="stat-value">00:00</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">線索收集結果</span>
+            <span id="victory-clues" class="stat-value">3/3</span>
+          </div>
+        </div>
+
+        <p class="victory-note">你成功破解了太陽 → 船隻 → 星星 → 月亮的遠航秩序，並帶回了失落的航海圖。</p>
+
+        <div class="menu-actions">
+          <button id="btn-replay" class="primary-btn" type="button">重新遊玩</button>
+          <button id="btn-victory-menu" class="secondary-btn" type="button">返回主畫面</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
